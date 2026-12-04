@@ -20,6 +20,7 @@ eq(first.claimed, false, '最初は合言葉が未設定');
 eq(first.open, true, '最初は受付中');
 eq(first.tables, ['1卓', '2卓', '3卓', '4卓'], '初期の卓');
 eq(first.menu.length, 6, '初期メニュー');
+eq(first.other, true, '最初は「その他（手入力）」を選べる');
 eq(__book.sheets.length, 0, '見るだけではシートを作らない');
 eq(post({ a: 'tally', key: '' }).error, 'forbidden', '合言葉が未設定のうちは集計を見せない');
 
@@ -104,6 +105,32 @@ var bad = {
 for (var name in bad) eq(post({ a: 'save', key: KEY, config: bad[name] }).error, 'bad_config', '不正な設定は保存しない：' + name);
 eq(get({ a: 'config' }).event, '送別会', '断ったあとも前の設定のまま');
 
+// ---- その他（手入力） ----
+function other(id, t, d) { return post({ a: 'order', id: id, t: t, d: d, o: true }); }
+var free = other('device-free1', 1, '  梅酒　ソーダ割り ');
+eq([free.ok, free.d], [true, '梅酒 ソーダ割り'], '手入力のドリンクを受け付け、空白を整える');
+eq(other('device-free2', 1, 'ﾊｲﾎﾞｰﾙ').d, 'ハイボール', '半角カナは全角にそろえる');
+eq(other('device-free3', 1, 'ハイボール').d, 'ハイボール', '同じ名前は同じドリンクとして数えられる');
+eq(post({ a: 'tally', key: KEY }).counts['1']['ハイボール'], 3, '手入力の同名は合算される（以前の1件＋2件）');
+eq(other('device-free4', 1, 'ﾋﾞｰﾙ').d, 'ビール', 'メニューにある名前を手入力したら、メニューの表記に合わせる');
+eq(other('device-free4', 2, '日本酒').changed, true, '手入力でも1台1回答（上書き）');
+eq(order('device-free5', 1, '日本酒').error, 'bad_drink', 'ボタンからはメニュー外を送れない（手入力の印が必要）');
+eq(other('device-free5', 1, '   ').error, 'bad_text', '空の手入力は断る');
+eq(other('device-free5', 1, new Array(32).join('あ')).error, 'bad_text', '31文字の手入力は断る');
+eq(other('device-free5', 1, new Array(31).join('あ')).ok, true, '30文字ちょうどは受け付ける');
+eq(other('device-free6', 1, '=1+1').error, 'bad_text', '数式で始まる手入力は断る');
+eq(other('device-free6', 1, '＝1+1').error, 'bad_text', '全角の＝で始まる手入力も断る（半角にそろえてから確かめる）');
+eq(other('device-free6', 1, '@sum').error, 'bad_text', '@で始まる手入力は断る');
+eq(other('device-free6', 1, 123).error, 'bad_drink', '文字列でない手入力は断る');
+eq(other('device-free6', 9, '日本酒').error, 'bad_table', '手入力でも卓の確認はする');
+good.other = false;
+eq(post({ a: 'save', key: KEY, config: good }).config.other, false, '「その他」を使わない設定にできる');
+eq(get({ a: 'config' }).other, false, '参加者にも伝わる');
+eq(other('device-free7', 1, '日本酒').error, 'no_other', '許可していないときは手入力を断る');
+eq(post({ a: 'tally', key: KEY }).counts['2']['日本酒'], 1, '止める前の手入力は集計に残る');
+delete good.other;
+eq(post({ a: 'save', key: KEY, config: good }).config.other, true, '指定が無ければ「その他」は使える');
+
 // ---- 受付の終了 ----
 good.open = false;
 eq(post({ a: 'save', key: KEY, config: good }).config.open, false, '受付を終了できる');
@@ -159,4 +186,4 @@ var formulas = 0;
 __book.sheets.forEach(function (s) { s.rows.forEach(function (row) { row.forEach(function (cell) { if (cell === '#FORMULA') formulas++; }); }); });
 eq(formulas, 0, 'シートに数式が書き込まれていない');
 
-print('PASS: ' + __checks + '件の確認（合言葉・注文の検証・上書き・卓の移動・集計・設定の保存と検証・受付終了・混雑・上限・リセット・壊れた設定）');
+print('PASS: ' + __checks + '件の確認（合言葉・注文の検証・上書き・卓の移動・その他の手入力・集計・設定の保存と検証・受付終了・混雑・上限・リセット・壊れた設定）');

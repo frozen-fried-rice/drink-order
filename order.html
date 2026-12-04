@@ -19,6 +19,11 @@ button:disabled{opacity:.5;cursor:default}
 .picked{font-size:40px;font-weight:800;color:#193961;margin:10px 0 6px;overflow-wrap:anywhere;line-height:1.3}
 .secondary{margin-top:18px;background:transparent;color:#2255aa;text-decoration:underline;min-height:44px}
 .primary{margin-top:14px;background:#2255aa;color:#fff;width:100%}
+.otherbox{margin-top:14px;text-align:left;background:#f3f6fb;border-radius:14px;padding:14px}
+.otherbox label{display:block;font-size:14px;font-weight:700;margin:0 0 8px}
+.otherbox input{width:100%;font:inherit;font-size:18px;padding:13px;border:1px solid #bac8db;border-radius:10px;background:#fff;color:#182d4a}
+.otherbox input:focus-visible{outline:3px solid #e89b17;outline-offset:2px}
+.otherbox .primary{margin-top:10px}
 #status{min-height:24px;font-size:15px;font-weight:700;color:#42566f;margin:14px 0 0}
 #status.error{color:#a02a18}
 [hidden]{display:none!important}
@@ -31,6 +36,11 @@ button:disabled{opacity:.5;cursor:default}
  <div id="choose" hidden>
   <p class="lead" id="chooselead">1杯目のドリンクを選んでください。</p>
   <div id="menu" class="menu"></div>
+  <div id="otherbox" class="otherbox" hidden>
+   <label for="othertext">飲みたいドリンクを入力してください</label>
+   <input id="othertext" maxlength="30" autocomplete="off" enterkeyhint="send" placeholder="例：梅酒ソーダ割り">
+   <button class="primary" id="othersend">これで送る</button>
+  </div>
   <p class="hint">押すとすぐに送信されます。あとから選び直せます。</p>
  </div>
  <div id="done" hidden>
@@ -111,7 +121,7 @@ async function call(api,body){
 }
 
 const link=parseLink(location.hash);
-let saved=null,config=null,sending=false,changing=false,lastTry=null;
+let saved=null,config=null,sending=false,changing=false,otherOpen=false,lastTry=null;
 
 function tableName(){return config&&config.tables[link.table-1]?config.tables[link.table-1]:'';}
 function renderHeader(){
@@ -129,9 +139,25 @@ function renderMenu(){
   b.setAttribute('aria-pressed',String(drink===current));
   if(config.menu.length%2===1&&i===config.menu.length-1)b.className='wide';
   b.disabled=sending;
-  b.onclick=()=>send(drink);
+  b.onclick=()=>{otherOpen=false;send(drink,false);};
   root.append(b);
  });
+ const custom=!!current&&!config.menu.includes(current);
+ if(config.other===true){
+  const b=document.createElement('button');
+  b.textContent='その他（入力する）';b.className='wide';
+  b.setAttribute('aria-pressed',String(otherOpen||custom));
+  b.setAttribute('aria-expanded',String(otherOpen));
+  b.disabled=sending;
+  b.onclick=()=>{
+   otherOpen=true;
+   if(!$('othertext').value&&custom)$('othertext').value=current;
+   renderMenu();$('othertext').focus();
+  };
+  root.append(b);
+ }else otherOpen=false;
+ $('otherbox').hidden=!otherOpen;
+ $('othertext').disabled=sending;$('othersend').disabled=sending;
  const moved=saved.d&&saved.t&&saved.t!==link.table;
  $('chooselead').textContent=moved?'前に別の卓で「'+saved.d+'」を選んでいます。ここで選ぶと、この卓の注文に変わります。':'1杯目のドリンクを選んでください。';
 }
@@ -167,25 +193,34 @@ async function loadConfig(quiet,message){
   else if(!quiet)setStatus('最新のメニューを確認できませんでした。',true);
  }
 }
-async function send(drink){
+async function send(drink,isOther){
  if(sending)return;
- sending=true;lastTry=()=>send(drink);
+ sending=true;lastTry=()=>send(drink,isOther);
  renderMenu();setStatus('送信しています…');
  let result=null;
- try{result=await call(link.api,{a:'order',id:saved.id,t:link.table,d:drink});}catch(e){result=null;}
+ try{result=await call(link.api,isOther?{a:'order',id:saved.id,t:link.table,d:drink,o:true}:{a:'order',id:saved.id,t:link.table,d:drink});}catch(e){result=null;}
  sending=false;
  if(result&&result.ok){
-  saved.t=link.table;saved.d=drink;store(link.scope,saved);
-  changing=false;setStatus('');showDone();return;
+  saved.t=link.table;saved.d=typeof result.d==='string'&&result.d?result.d:drink;store(link.scope,saved);
+  changing=false;otherOpen=false;$('othertext').value='';setStatus('');showDone();return;
  }
  const code=result&&result.error;
  if(code==='closed'){config.open=false;setStatus('');route();return;}
  if(code==='bad_table'){setStatus('');show('bad');return;}
  if(code==='bad_drink'){const why='メニューが変わりました。もう一度選んでください。';setStatus(why,true);renderMenu();loadConfig(true,why);return;}
+ if(code==='bad_text'){setStatus('この名前は送れません。30文字以内で、記号（= + - @）から始めずに入力してください。',true);renderMenu();$('othertext').focus();return;}
+ if(code==='no_other'){const why='手入力の受付は終わりました。メニューから選んでください。';otherOpen=false;config.other=false;setStatus(why,true);renderMenu();loadConfig(true,why);return;}
  if(code==='full'){setStatus('受付がいっぱいです。幹事にお伝えください。',true);renderMenu();return;}
  setStatus('');show('neterror');
 }
 $('change').onclick=()=>{changing=true;setStatus('');showChoose();};
+function sendOther(){
+ const text=$('othertext').value.replace(/\s+/g,' ').trim();
+ if(!text){setStatus('ドリンクの名前を入力してください。',true);$('othertext').focus();return;}
+ send(text,true);
+}
+$('othersend').onclick=sendOther;
+$('othertext').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendOther();}};
 $('retry').onclick=()=>{show(config?'choose':'loading');if(config)renderMenu();if(lastTry)lastTry();};
 
 /* 同じ画面のまま別の卓のQRを読み取ると # 以降だけが変わる。そのままだと前の卓のままなので読み込み直す */

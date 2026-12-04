@@ -8,7 +8,7 @@
  * このファイルの中身を Apps Script にそのまま貼り付けて、ウェブアプリとしてデプロイします。
  */
 
-var APP_VERSION = 1;
+var APP_VERSION = 2;
 var SHEET_ANSWERS = '回答';
 var SHEET_CONFIG = '設定';
 var HEADER = ['端末ID', '卓番号', '卓名', 'ドリンク', '初回の日時', '更新の日時'];
@@ -64,10 +64,23 @@ function tidy_(text) { return String(text == null ? '' : text).replace(/\s+/g, '
 /* 表計算ソフトが数式として解釈する先頭文字は使わせない */
 function safeName_(text) { return !/^[=+\-@]/.test(text); }
 
+/* 手入力のドリンク名を整える。全角・半角のゆれをそろえ、メニューと同じ名前ならメニューの表記に合わせる */
+function norm_(text) {
+  var s = tidy_(text);
+  return s.normalize ? tidy_(s.normalize('NFKC')) : s;
+}
+function freeText_(text, menu) {
+  var name = norm_(text);
+  if (!name || name.length > LIMIT.name || !safeName_(name)) throw appError_('bad_text');
+  for (var i = 0; i < menu.length; i++) if (norm_(menu[i]) === name) return menu[i];
+  return name;
+}
+
 function defaults_() {
   return {
     event: '',
     open: true,
+    other: true,
     tables: [{ name: '1卓', seats: 0 }, { name: '2卓', seats: 0 }, { name: '3卓', seats: 0 }, { name: '4卓', seats: 0 }],
     menu: ['ビール', 'ハイボール', 'レモンサワー', 'ウーロン茶', 'コーラ', 'オレンジジュース']
   };
@@ -96,7 +109,7 @@ function cleanConfig_(input) {
     seenMenu[drink] = true;
     menu.push(drink);
   }
-  return { event: event, open: input.open !== false, tables: tables, menu: menu };
+  return { event: event, open: input.open !== false, other: input.other !== false, tables: tables, menu: menu };
 }
 
 /* ---------- シートの読み書き ---------- */
@@ -153,7 +166,7 @@ function answerRows_() {
 function publicConfig_() {
   var state = readState_(), names = [];
   for (var i = 0; i < state.config.tables.length; i++) names.push(state.config.tables[i].name);
-  return { ok: true, claimed: !!state.key, event: state.config.event, open: state.config.open, tables: names, menu: state.config.menu };
+  return { ok: true, claimed: !!state.key, event: state.config.event, open: state.config.open, other: state.config.other, tables: names, menu: state.config.menu };
 }
 
 /* 1台のスマホにつき1行。送り直したら同じ行を書き換える（二重に数えない） */
@@ -163,7 +176,12 @@ function order_(body) {
   var config = readState_().config;
   if (!config.open) throw appError_('closed');
   if (Math.floor(table) !== table || table < 1 || table > config.tables.length) throw appError_('bad_table');
-  if (typeof drink !== 'string' || config.menu.indexOf(drink) < 0) throw appError_('bad_drink');
+  if (typeof drink !== 'string') throw appError_('bad_drink');
+  if (body.o === true) {
+    // 「その他」からの手入力。幹事が許可しているときだけ受け付ける
+    if (!config.other) throw appError_('no_other');
+    drink = freeText_(drink, config.menu);
+  } else if (config.menu.indexOf(drink) < 0) throw appError_('bad_drink');
   var tableName = config.tables[table - 1].name;
   return withLock_(function () {
     var sheet = answerSheet_(), last = sheet.getLastRow(), row = 0, now = new Date();

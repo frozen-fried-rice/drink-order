@@ -10,6 +10,8 @@ button:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #e89b17;outline-offset:3px}
 input,textarea{width:100%;padding:13px;border:1px solid #bac8db;border-radius:10px;background:#fff;color:#182d4a}
 textarea{line-height:1.7}
+.check{display:flex;gap:9px;align-items:center;font-weight:400;font-size:15px;margin:14px 0 4px}
+.check input{width:20px;height:20px;padding:0;flex:none}
 label{display:block;font-size:14px;font-weight:700;margin:16px 0 7px}
 header{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:20px 24px;gap:14px;flex-wrap:wrap}
 h1{font-size:22px;margin:0;letter-spacing:.04em}
@@ -133,6 +135,8 @@ footer{max-width:1180px;margin:22px auto;padding:0 24px 30px;font-size:13px;colo
   <p class="hint">QRコードは「上から何番目の卓か」で見分けています。QRを配ったあとは、順番の入れ替えや途中の卓の削除をしないでください（名前の変更と、末尾への追加は問題ありません）。</p>
   <label for="menuinput">ドリンクのメニュー（1行に1つ。上から順にボタンが並びます）</label>
   <textarea id="menuinput" rows="8" placeholder="ビール&#10;ハイボール&#10;ウーロン茶"></textarea>
+  <label class="check"><input type="checkbox" id="otherinput"> メニューにないドリンクを「その他」から手入力できるようにする</label>
+  <p class="hint">手入力された名前は、そのまま集計に並びます。「生ビール」と「ビール」のように書き方が違うと、別々に数えます。</p>
   <div class="actions"><button class="primary" id="savesetup">設定を保存する</button></div>
   <p class="hint" id="setupstate"></p>
  </div>
@@ -505,6 +509,7 @@ function fillSetup(){
  $('eventname').value=data.config.event;
  $('tablesinput').value=data.config.tables.map(t=>t.seats?t.name+','+t.seats:t.name).join('\n');
  $('menuinput').value=data.config.menu.join('\n');
+ $('otherinput').checked=data.config.other===true;
  $('setupstate').textContent='';
  setupDirty=false;
 }
@@ -540,7 +545,9 @@ async function loadTally(){
 async function saveConfig(config,done){
  const res=await call(conn.api,{a:'save',key:conn.key,config});
  if(!res.ok)throw userError(explain(res.error));
- await loadTally();note(done);
+ await loadTally();
+ if(config.other===true&&res.config&&res.config.other!==true)throw userError('「その他」の設定が保存されませんでした。スプレッドシート側のスクリプトが古いままです。gas/Code.gs を貼り直し、「デプロイを管理」から新バージョンとして更新してください。');
+ note(done);
 }
 
 $('apicheck').onclick=()=>work(async()=>{
@@ -571,7 +578,7 @@ $('apiconnect').onclick=()=>work(async()=>{
 $('apikey').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('apiconnect').click();}};
 $('apiurl').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('apicheck').click();}};
 for(const v of ['tally','qr','setup'])$('tab-'+v).onclick=()=>{view=v;note('');if(v==='setup'&&!setupDirty)fillSetup();render();};
-for(const id of ['eventname','tablesinput','menuinput'])$(id).oninput=()=>{setupDirty=true;$('setupstate').textContent='まだ保存していない変更があります。';};
+for(const id of ['eventname','tablesinput','menuinput','otherinput'])$(id).oninput=()=>{setupDirty=true;$('setupstate').textContent='まだ保存していない変更があります。';};
 $('refresh').onclick=()=>work(async()=>{await loadTally();note('更新しました。');});
 $('toggleopen').onclick=()=>work(async()=>{
  await loadTally();
@@ -583,7 +590,7 @@ $('savesetup').onclick=()=>{
  try{
   const event=tidy($('eventname').value);
   if(event.length>LIMIT.event)throw Error('会の名前は'+LIMIT.event+'文字までにしてください。');
-  config={event,open:data?data.config.open:true,tables:parseTables($('tablesinput').value),menu:parseMenu($('menuinput').value)};
+  config={event,open:data?data.config.open:true,other:$('otherinput').checked,tables:parseTables($('tablesinput').value),menu:parseMenu($('menuinput').value)};
  }catch(e){fail(e.message);return;}
  work(async()=>{await saveConfig(config,'設定を保存しました。');fillSetup();$('setupstate').textContent='保存しました。';});
 };
