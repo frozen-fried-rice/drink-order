@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="卓ごとのQRコードで1杯目のドリンクを集め、卓別に集計します"><title>乾杯ドリンク集計</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a3762'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-size='22' fill='white'%3E杯%3C/text%3E%3C/svg%3E"><style>
+:root{font-family:system-ui,-apple-system,'Noto Sans JP',sans-serif;color:#182d4a;background:#f3f6fb;font-size:16px}
+*{box-sizing:border-box}
+body{margin:0}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px;padding:12px 18px;font-weight:700;min-height:48px;background:#e9eff8;color:#183659}
+button:hover{filter:brightness(.96)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #e89b17;outline-offset:3px}
+input,textarea{width:100%;padding:13px;border:1px solid #bac8db;border-radius:10px;background:#fff;color:#182d4a}
+textarea{line-height:1.7}
+label{display:block;font-size:14px;font-weight:700;margin:16px 0 7px}
+header{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:20px 24px;gap:14px;flex-wrap:wrap}
+h1{font-size:22px;margin:0;letter-spacing:.04em}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{background:#193961;color:#fff;padding:8px 12px;border-radius:10px}
+.tabs{display:flex;gap:6px;background:#e3eaf4;padding:6px;border-radius:14px}
+.tabs button{background:transparent;min-height:44px;padding:10px 15px;font-size:15px}
+.tabs button[aria-pressed=true]{background:#fff;box-shadow:0 2px 6px #1b3a6a1f}
+main{max-width:1180px;margin:16px auto;padding:0 22px}
+.panel{background:#fff;border:1px solid #dfe6ef;border-radius:20px;padding:24px;margin-bottom:18px}
+.panel h2{font-size:20px;margin:0 0 6px}
+.hint{color:#617087;font-size:14px;line-height:1.8}
+.primary{background:#2255aa;color:#fff}
+.danger{color:#a53636;background:#fff0ee}
+.row{display:flex;gap:9px;align-items:flex-start}
+.row input{flex:1}
+.row button{white-space:nowrap}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:16px}
+.toolbar .actions{margin-top:0}
+.badge{display:inline-block;font-size:14px;font-weight:700;padding:7px 13px;border-radius:999px;background:#e4f3ea;color:#1f6a43}
+.badge.off{background:#fdeceb;color:#a53636}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:#fff;border:1px solid #dfe6ef;border-radius:18px;padding:18px}
+.card.total{background:#edf3fc;border-color:#d5e2f5;margin-bottom:16px}
+.card h3{font-size:19px;margin:0;overflow-wrap:anywhere}
+.card .meta{color:#617087;font-size:14px;margin:4px 0 10px}
+.card ul{list-style:none;margin:0;padding:0}
+.card li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #e7ecf4;overflow-wrap:anywhere}
+.card li strong{font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.card.total ul{display:flex;flex-wrap:wrap;gap:10px}
+.card.total li{background:#fff;border:0;border-radius:10px;padding:10px 14px}
+.emptynote{color:#65738a;font-size:14px;padding:8px 0}
+#error{background:#fff0ec;color:#a02a18;padding:16px;border-radius:12px;margin-bottom:16px;line-height:1.7}
+#notice{color:#286347;font-size:15px;font-weight:700;min-height:24px;margin:0 0 12px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:left;min-width:420px}
+th{color:#65738a;font-size:14px}
+td,th{padding:12px 10px;border-bottom:1px solid #e7ecf4;overflow-wrap:anywhere}
+td.act{text-align:right;width:110px}
+td.act button{padding:8px 12px;font-size:14px;min-height:40px}
+.qrbox{background:#fff;border:1px solid #dfe6ef;border-radius:12px;padding:10px;margin:6px 0 4px}
+.qrbox svg{display:block;width:100%;height:auto}
+#qrlink{font-size:13px}
+dialog{border:0;border-radius:20px;padding:26px;width:min(460px,92vw);color:#182d4a;box-shadow:0 20px 100px #0003;max-height:90vh;overflow-y:auto}
+dialog::backdrop{background:#10244380}
+dialog h2{font-size:21px;margin:0 0 8px}
+dialog p{line-height:1.8}
+.dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px;flex-wrap:wrap}
+footer{max-width:1180px;margin:22px auto;padding:0 24px 30px;font-size:13px;color:#65738a;line-height:1.8}
+#printsheet{display:none}
+[hidden]{display:none!important}
+@media(max-width:700px){header{padding:16px}h1{font-size:19px}main{padding:0 14px}.panel{padding:18px 14px}.row{flex-direction:column}.row button{width:100%}}
+@media print{
+ header,footer,main,dialog{display:none!important}
+ body{background:#fff}
+ #printsheet{display:grid;grid-template-columns:1fr 1fr;gap:8mm;padding:6mm}
+ .qrcard{border:1px dashed #9aa8bb;border-radius:6mm;padding:7mm 5mm;text-align:center;break-inside:avoid;page-break-inside:avoid}
+ .qrcard .ev{font-size:11pt;color:#44566f;margin:0 0 1mm}
+ .qrcard .nm{font-size:26pt;font-weight:800;margin:0 0 3mm;overflow-wrap:anywhere}
+ .qrcard svg{width:62mm;height:62mm}
+ .qrcard .note{font-size:11pt;margin:3mm 0 0;line-height:1.6}
+}
+</style></head><body>
+<header>
+ <div class="brand"><span class="mark" aria-hidden="true">杯</span><h1>乾杯ドリンク集計</h1></div>
+ <nav class="tabs" aria-label="画面の切り替え" id="tabs" hidden>
+  <button id="tab-tally" aria-pressed="true">集計</button>
+  <button id="tab-qr" aria-pressed="false">QRコード</button>
+  <button id="tab-setup" aria-pressed="false">設定</button>
+ </nav>
+</header>
+<main>
+<div id="error" role="alert" hidden></div>
+<p id="notice" role="status"></p>
+
+<section id="connect" class="panel" hidden>
+ <h2>スプレッドシートとつなぐ</h2>
+ <p class="hint">回答は、あなたのGoogleスプレッドシートに保存されます。準備のしかたは「docs/使い方.md」の「最初の準備」を見てください。</p>
+ <div id="connect-step1">
+  <label for="apiurl">ウェブアプリのURL（Apps Script をデプロイすると表示されます）</label>
+  <div class="row"><input id="apiurl" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"><button class="primary" id="apicheck">確認する</button></div>
+ </div>
+ <div id="connect-step2" hidden>
+  <label for="apikey" id="apikeylabel">合言葉</label>
+  <div class="row"><input id="apikey" autocomplete="off" maxlength="40"><button class="primary" id="apiconnect">つなぐ</button></div>
+  <p class="hint" id="apikeyhint"></p>
+  <div class="actions"><button id="apiback">URLを入れ直す</button></div>
+ </div>
+</section>
+
+<section id="view-tally" hidden>
+ <div class="toolbar">
+  <div><span class="badge" id="openbadge"></span> <span class="hint" id="updated"></span></div>
+  <div class="actions"><button id="refresh">いますぐ更新</button><button id="copysummary">注文メモをコピー</button><button id="csv">CSVを保存</button><button id="toggleopen"></button></div>
+ </div>
+ <div class="card total"><h3>全体の合計</h3><p class="meta" id="totalmeta"></p><ul id="totallist"></ul></div>
+ <div class="grid" id="tablecards"></div>
+</section>
+
+<section id="view-qr" hidden>
+ <div class="panel">
+  <h2>卓ごとのQRコード</h2>
+  <p class="hint">各テーブルに1枚ずつ置きます。読み取ったスマホに、その卓のドリンク選択画面が開きます。</p>
+  <label for="site">参加者用ページ（order.html）のURL</label>
+  <div class="row"><input id="site" autocomplete="off" maxlength="300" placeholder="https://xxxx.github.io/drink-order/order.html"><button id="sitesave">保存</button></div>
+  <p class="hint" id="sitestate"></p>
+  <div class="actions"><button class="primary" id="printbtn">QRカードを印刷する</button></div>
+  <p class="hint" id="qrstate"></p>
+  <div id="qrrows" class="tablewrap"></div>
+ </div>
+</section>
+
+<section id="view-setup" hidden>
+ <div class="panel">
+  <h2>会の設定</h2>
+  <label for="eventname">会の名前（任意。スマホの画面とQRカードに表示します）</label>
+  <input id="eventname" maxlength="40" autocomplete="off" placeholder="例：送別会">
+  <label for="tablesinput">卓（1行に1つ。人数が分かれば「卓の名前,人数」と書くと、回答が何人分そろったか分かります）</label>
+  <textarea id="tablesinput" rows="6" placeholder="1卓,6&#10;2卓,6&#10;個室"></textarea>
+  <p class="hint">QRコードは「上から何番目の卓か」で見分けています。QRを配ったあとは、順番の入れ替えや途中の卓の削除をしないでください（名前の変更と、末尾への追加は問題ありません）。</p>
+  <label for="menuinput">ドリンクのメニュー（1行に1つ。上から順にボタンが並びます）</label>
+  <textarea id="menuinput" rows="8" placeholder="ビール&#10;ハイボール&#10;ウーロン茶"></textarea>
+  <div class="actions"><button class="primary" id="savesetup">設定を保存する</button></div>
+  <p class="hint" id="setupstate"></p>
+ </div>
+ <div class="panel">
+  <h2>回答のリセット</h2>
+  <p class="hint">いまの回答を別のシートに移して、0件から集め直します。移した回答はスプレッドシートに残るので、あとから見返せます。</p>
+  <div class="actions"><button class="danger" id="reset">回答をリセットする</button></div>
+ </div>
+ <div class="panel">
+  <h2>接続</h2>
+  <p class="hint" id="connstate"></p>
+  <div class="actions"><button id="disconnect">この端末の接続を解除する</button></div>
+ </div>
+</section>
+</main>
+<section id="printsheet" aria-hidden="true"></section>
+<footer>回答はあなたのGoogleスプレッドシートに保存されます。名前は集めていません。<br>この画面は15秒ごとに自動で更新されます。</footer>
+
+<dialog id="qrdialog"><h2 id="qrtitle">QRコード</h2>
+ <div id="qrbox" class="qrbox"></div>
+ <label for="qrlink">リンク</label><input id="qrlink" readonly>
+ <p class="hint" id="qrhint"></p>
+ <div class="dialog-actions"><button type="button" id="qrcopy">リンクをコピー</button><button type="button" id="qrclose">閉じる</button></div>
+</dialog>
+<dialog id="resetdialog"><h2>回答をリセットする</h2>
+ <p>いまの回答を別のシートに移して、0件に戻します。参加者は、同じQRからもう一度選べば回答し直せます。</p>
+ <div class="dialog-actions"><button id="resetcancel">戻る</button><button class="danger" id="resetconfirm">リセットする</button></div>
+</dialog>
+
+<script>
+'use strict';
+const STORE='drinkorder.admin',SITE='drinkorder.site';
+const LIMIT={tables:50,menu:30,name:30,event:40,seats:99};
+const $=id=>document.getElementById(id);
+let conn=null,data=null,view='tally',busy=false,pendingApi='',lastOk=0,setupDirty=false;
+
+/* QRコード生成（バイトモード・誤り訂正レベルM・型番1〜10）。外部ライブラリを使わないための自前実装。 */
+const QR_EC={1:[10,1,16,0,0],2:[16,1,28,0,0],3:[26,1,44,0,0],4:[18,2,32,0,0],5:[24,2,43,0,0],6:[16,4,27,0,0],7:[18,4,31,0,0],8:[22,2,38,2,39],9:[22,3,36,2,37],10:[26,4,43,1,44]};
+const QR_ALIGN={1:[],2:[6,18],3:[6,22],4:[6,26],5:[6,30],6:[6,34],7:[6,22,38],8:[6,24,42],9:[6,26,46],10:[6,28,50]};
+const QR_EXP=new Uint8Array(512),QR_LOG=new Uint8Array(256);
+for(let i=0,x=1;i<255;i++){QR_EXP[i]=x;QR_LOG[x]=i;x<<=1;if(x&0x100)x^=0x11d;}
+for(let i=255;i<512;i++)QR_EXP[i]=QR_EXP[i-255];
+function qrMul(a,b){return a&&b?QR_EXP[QR_LOG[a]+QR_LOG[b]]:0;}
+function qrGen(n){let g=[1];for(let i=0;i<n;i++){const next=new Array(g.length+1).fill(0);for(let j=0;j<g.length;j++){next[j]^=g[j];next[j+1]^=qrMul(g[j],QR_EXP[i]);}g=next;}return g;}
+function qrEcc(block,n){const g=qrGen(n),res=new Array(block.length+n).fill(0);
+ for(let i=0;i<block.length;i++)res[i]=block[i];
+ for(let i=0;i<block.length;i++){const f=res[i];if(f)for(let j=0;j<g.length;j++)res[i+j]^=qrMul(g[j],f);}
+ return res.slice(block.length);}
+function qrEncode(text){
+ const bytes=new TextEncoder().encode(text);
+ let version=0,ecCw=0,b1=0,d1=0,b2=0,d2=0,dataCw=0;
+ for(let v=1;v<=10;v++){
+  const [e,c1,s1,c2,s2]=QR_EC[v],cw=c1*s1+c2*s2;
+  if(4+(v<10?8:16)+bytes.length*8<=cw*8){version=v;ecCw=e;b1=c1;d1=s1;b2=c2;d2=s2;dataCw=cw;break;}
+ }
+ if(!version)throw Error('QRコードに収まりません。文字数を減らしてください。');
+ const bits=[],push=(val,len)=>{for(let i=len-1;i>=0;i--)bits.push((val>>i)&1);};
+ push(4,4);push(bytes.length,version<10?8:16);
+ for(const b of bytes)push(b,8);
+ for(let i=0;i<4&&bits.length<dataCw*8;i++)bits.push(0);
+ while(bits.length%8)bits.push(0);
+ const data=[];
+ for(let i=0;i<bits.length;i+=8){let n=0;for(let j=0;j<8;j++)n=(n<<1)|bits[i+j];data.push(n);}
+ for(let k=0;data.length<dataCw;k++)data.push(k%2?0x11:0xec);
+ const blocks=[],eccs=[];
+ let pos=0;
+ for(const [count,len] of [[b1,d1],[b2,d2]])for(let i=0;i<count;i++){const blk=data.slice(pos,pos+len);pos+=len;blocks.push(blk);eccs.push(qrEcc(blk,ecCw));}
+ const out=[],maxLen=Math.max(...blocks.map(b=>b.length));
+ for(let i=0;i<maxLen;i++)for(const b of blocks)if(i<b.length)out.push(b[i]);
+ for(let i=0;i<ecCw;i++)for(const e of eccs)out.push(e[i]);
+
+ const size=version*4+17;
+ const mods=new Uint8Array(size*size),fixed=new Uint8Array(size*size);
+ const put=(r,c,v)=>{if(r<0||c<0||r>=size||c>=size)return;mods[r*size+c]=v;fixed[r*size+c]=1;};
+ const finder=(r,c)=>{for(let dr=-1;dr<=7;dr++)for(let dc=-1;dc<=7;dc++){
+  const on=dr>=0&&dr<=6&&dc>=0&&dc<=6&&(dr===0||dr===6||dc===0||dc===6||(dr>=2&&dr<=4&&dc>=2&&dc<=4));
+  put(r+dr,c+dc,on?1:0);}};
+ finder(0,0);finder(0,size-7);finder(size-7,0);
+ for(let i=8;i<size-8;i++){put(6,i,i%2?0:1);put(i,6,i%2?0:1);}
+ const ap=QR_ALIGN[version];
+ for(const r of ap)for(const c of ap){
+  if((r<=8&&c<=8)||(r<=8&&c>=size-9)||(r>=size-9&&c<=8))continue;
+  for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++)put(r+dr,c+dc,Math.max(Math.abs(dr),Math.abs(dc))===1?0:1);
+ }
+ for(let i=0;i<=8;i++){if(i!==6){put(8,i,0);put(i,8,0);}}
+ for(let i=0;i<8;i++){put(size-1-i,8,0);put(8,size-1-i,0);}
+ put(size-8,8,1);
+ if(version>=7){
+  let rem=version;
+  for(let i=0;i<12;i++)rem=(rem<<1)^((rem>>>11)*0x1f25);
+  const vbits=(version<<12)|rem;
+  for(let i=0;i<18;i++){const bit=(vbits>>i)&1,a=size-11+i%3,b=Math.floor(i/3);put(a,b,bit);put(b,a,bit);}
+ }
+ let idx=0,upward=true;
+ for(let col=size-1;col>0;col-=2){
+  if(col===6)col--;
+  for(let i=0;i<size;i++){
+   const row=upward?size-1-i:i;
+   for(const c of [col,col-1]){
+    if(fixed[row*size+c])continue;
+    let v=0;
+    if(idx<out.length*8){v=(out[idx>>3]>>(7-(idx&7)))&1;idx++;}
+    mods[row*size+c]=v;
+   }
+  }
+  upward=!upward;
+ }
+ const maskFns=[(r,c)=>(r+c)%2===0,(r,c)=>r%2===0,(r,c)=>c%3===0,(r,c)=>(r+c)%3===0,
+  (r,c)=>(Math.floor(r/2)+Math.floor(c/3))%2===0,(r,c)=>(r*c)%2+(r*c)%3===0,
+  (r,c)=>((r*c)%2+(r*c)%3)%2===0,(r,c)=>((r+c)%2+(r*c)%3)%2===0];
+ const formatBits=mask=>{
+  const d=(0<<3)|mask;
+  let rem=d<<10;
+  for(let i=4;i>=0;i--)if((rem>>(i+10))&1)rem^=0x537<<i;
+  return ((d<<10)|rem)^0x5412;
+ };
+ const applyFormat=(grid,mask)=>{
+  const bits=formatBits(mask),bit=i=>(bits>>i)&1,set=(r,c,v)=>{grid[r*size+c]=v;};
+  for(let i=0;i<=5;i++)set(i,8,bit(i));
+  set(7,8,bit(6));set(8,8,bit(7));set(8,7,bit(8));
+  for(let i=9;i<15;i++)set(8,14-i,bit(i));
+  for(let i=0;i<8;i++)set(8,size-1-i,bit(i));
+  for(let i=8;i<15;i++)set(size-15+i,8,bit(i));
+  set(size-8,8,1);
+ };
+ const penalty=grid=>{
+  let score=0;
+  const line=cells=>{
+   let s='',run=1;
+   for(const v of cells)s+=v?'1':'0';
+   for(let i=1;i<=s.length;i++){
+    if(i<s.length&&s[i]===s[i-1]){run++;continue;}
+    if(run>=5)score+=3+(run-5);
+    run=1;
+   }
+   const padded='0000'+s+'0000';
+   for(const pat of ['10111010000','00001011101'])
+    for(let i=0;(i=padded.indexOf(pat,i))>=0;i++)score+=40;
+  };
+  for(let r=0;r<size;r++)line(Array.from({length:size},(_,c)=>grid[r*size+c]));
+  for(let c=0;c<size;c++)line(Array.from({length:size},(_,r)=>grid[r*size+c]));
+  for(let r=0;r<size-1;r++)for(let c=0;c<size-1;c++){
+   const v=grid[r*size+c];
+   if(v===grid[r*size+c+1]&&v===grid[(r+1)*size+c]&&v===grid[(r+1)*size+c+1])score+=3;
+  }
+  let dark=0;
+  for(const v of grid)dark+=v;
+  score+=Math.floor(Math.abs(dark*100/(size*size)-50)/5)*10;
+  return score;
+ };
+ let best=null,bestScore=Infinity;
+ for(let mask=0;mask<8;mask++){
+  const grid=Uint8Array.from(mods);
+  for(let r=0;r<size;r++)for(let c=0;c<size;c++)if(!fixed[r*size+c]&&maskFns[mask](r,c))grid[r*size+c]^=1;
+  applyFormat(grid,mask);
+  const s=penalty(grid);
+  if(s<bestScore){bestScore=s;best=grid;}
+ }
+ return {size,version,modules:best};
+}
+function qrSvg(text,quiet){
+ const {size,modules}=qrEncode(text),q=quiet===undefined?4:quiet,dim=size+q*2;
+ let path='';
+ for(let r=0;r<size;r++)for(let c=0;c<size;c++)if(modules[r*size+c])path+='M'+(c+q)+' '+(r+q)+'h1v1h-1z';
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+dim+' '+dim+'" shape-rendering="crispEdges" role="img" aria-label="QRコード"><rect width="'+dim+'" height="'+dim+'" fill="#ffffff"/><path d="'+path+'" fill="#000000"/></svg>';
+}
+
+function tidy(text){return String(text).replace(/\s+/g,' ').trim();}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function readStore(key){try{return JSON.parse(localStorage.getItem(key));}catch(e){return null;}}
+function writeStore(key,value){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(value));return true;}catch(e){return false;}}
+function fail(message){$('error').hidden=false;$('error').textContent=message;}
+function clearError(){$('error').hidden=true;}
+function note(message){$('notice').textContent=message||'';}
+
+/* Apps Script とのやり取り。JSON の文字列をそのまま送る（ヘッダーを足すと Apps Script が受け取れない） */
+async function call(api,body){
+ let lastError=null;
+ for(let attempt=0;attempt<3;attempt++){
+  if(attempt)await sleep(800*attempt);
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
+  try{
+   const res=body?await fetch(api,{method:'POST',body:JSON.stringify(body),signal:ctrl.signal})
+                 :await fetch(api+(api.includes('?')?'&':'?')+'a=config',{signal:ctrl.signal});
+   const json=JSON.parse(await res.text());
+   if(json&&json.ok===false&&json.error==='busy'){lastError=Error('busy');continue;}
+   return json;
+  }catch(e){lastError=e;}
+  finally{clearTimeout(timer);}
+ }
+ throw lastError||Error('network');
+}
+const MESSAGES={
+ forbidden:'合言葉が違います。スプレッドシートの「設定」シートで確認できます。',
+ claimed:'合言葉はすでに決められています。決めた合言葉を入力してください。',
+ bad_key:'合言葉は4〜40文字で、前後に空白を入れずに入力してください。',
+ bad_config:'設定の内容に問題があります。卓やメニューの名前をご確認ください。',
+ bad_request:'うまく伝わりませんでした。画面を読み込み直してお試しください。',
+ server:'スプレッドシート側でエラーが起きました。少し待ってからお試しください。'
+};
+function explain(code){return MESSAGES[code]||'うまくいきませんでした（'+code+'）。';}
+const NETWORK='通信できませんでした。ウェブアプリのURLと、インターネット接続をご確認ください。';
+
+function checkApiUrl(text){
+ const url=text.trim().replace(/[?#].*$/,'').replace(/^(https:\/\/script\.google\.com)\/a\/macros\/[^/]+\/s\//,'$1/macros/s/');
+ if(/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url))return url;
+ if(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/exec$/.test(url))return url;
+ if(/\/dev$/.test(url))throw Error('「/dev」で終わるURLはテスト用です。「デプロイを管理」に表示される「/exec」で終わるURLを貼り付けてください。');
+ if(/docs\.google\.com/.test(url))throw Error('これはスプレッドシートのURLです。Apps Script をデプロイしたときに表示される「ウェブアプリのURL」を貼り付けてください。');
+ throw Error('「https://script.google.com/macros/s/…/exec」の形のURLを貼り付けてください。');
+}
+function deployId(api){const m=/\/macros\/s\/([A-Za-z0-9_-]+)\/exec$/.exec(api);return m?m[1]:null;}
+function siteUrl(){
+ const saved=readStore(SITE);
+ if(typeof saved==='string'&&saved)return saved;
+ return /^https?:$/.test(location.protocol)?new URL('order.html',location.href).href.replace(/[?#].*$/,''):'';
+}
+function linkFor(tableNumber){
+ const site=siteUrl();
+ if(!site||!conn)return '';
+ const id=deployId(conn.api);
+ const tail=id||'~'+btoa(conn.api).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ return site+'#'+tableNumber+'.'+tail;
+}
+
+/* 集計結果を画面用に並べ直す。メニューの順に並べ、メニューから外したドリンクは後ろに置く */
+function aggregate(d){
+ const menu=d.config.menu,rank=name=>{const i=menu.indexOf(name);return i<0?1e6:i;};
+ const items=map=>Object.keys(map).map(name=>({name,count:map[name]})).sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,'ja'));
+ const sum=list=>list.reduce((n,x)=>n+x.count,0);
+ const all={},tables=[];
+ const add=map=>{for(const name of Object.keys(map))all[name]=(all[name]||0)+map[name];};
+ d.config.tables.forEach((t,i)=>{
+  const map=d.counts[String(i+1)]||{};add(map);
+  const list=items(map);
+  tables.push({number:i+1,name:t.name,seats:t.seats||0,items:list,total:sum(list)});
+ });
+ const lost={};
+ for(const key of Object.keys(d.counts)){
+  const n=Number(key);
+  if(n>=1&&n<=d.config.tables.length)continue;
+  for(const name of Object.keys(d.counts[key]))lost[name]=(lost[name]||0)+d.counts[key][name];
+ }
+ if(Object.keys(lost).length){add(lost);const list=items(lost);tables.push({number:0,name:'（なくなった卓の回答）',seats:0,items:list,total:sum(list)});}
+ const totalItems=items(all);
+ return {tables,total:{items:totalItems,total:sum(totalItems)},seats:d.config.tables.reduce((n,t)=>n+(t.seats||0),0)};
+}
+function summaryText(d){
+ const a=aggregate(d),line=list=>list.length?list.map(x=>x.name+'×'+x.count).join('、'):'回答なし';
+ const out=[(d.config.event?d.config.event+' ':'')+'乾杯ドリンク（回答 '+a.total.total+'人）'];
+ for(const t of a.tables)out.push(t.name+'：'+line(t.items));
+ out.push('合計：'+line(a.total.items));
+ return out.join('\n');
+}
+function csvCell(v){v=String(v);if(/^[\s]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}
+function csvRows(d){
+ const a=aggregate(d),rows=[['卓','ドリンク','杯数']];
+ for(const t of a.tables)for(const x of t.items)rows.push([t.name,x.name,x.count]);
+ for(const x of a.total.items)rows.push(['合計',x.name,x.count]);
+ return rows;
+}
+function parseTables(text){
+ const out=[],seen=new Set();
+ for(const raw of String(text).split(/\r?\n/)){
+  if(!tidy(raw))continue;
+  const parts=raw.split(/[,，、\t]/),name=tidy(parts[0]),seatText=tidy(parts.slice(1).join('')).normalize('NFKC').replace(/人$/,'');
+  if(!name)throw Error('卓の名前が空の行があります：「'+tidy(raw)+'」');
+  if(name.length>LIMIT.name)throw Error('卓の名前は'+LIMIT.name+'文字までです：「'+name+'」');
+  if(/^[=+\-@]/.test(name))throw Error('卓の名前は「= + - @」以外の文字で始めてください：「'+name+'」');
+  if(seen.has(name))throw Error('卓の名前が重複しています：「'+name+'」');
+  let seats=0;
+  if(seatText){
+   if(!/^\d{1,2}$/.test(seatText))throw Error('人数は0〜'+LIMIT.seats+'の数字で書いてください：「'+tidy(raw)+'」');
+   seats=Number(seatText);
+  }
+  seen.add(name);out.push({name,seats});
+ }
+ if(!out.length)throw Error('卓を1つ以上書いてください。');
+ if(out.length>LIMIT.tables)throw Error('卓は'+LIMIT.tables+'までです。');
+ return out;
+}
+function parseMenu(text){
+ const out=[],seen=new Set();
+ for(const raw of String(text).split(/\r?\n/)){
+  const name=tidy(raw);
+  if(!name)continue;
+  if(name.length>LIMIT.name)throw Error('ドリンクの名前は'+LIMIT.name+'文字までです：「'+name+'」');
+  if(/^[=+\-@]/.test(name))throw Error('ドリンクの名前は「= + - @」以外の文字で始めてください：「'+name+'」');
+  if(seen.has(name))throw Error('メニューが重複しています：「'+name+'」');
+  seen.add(name);out.push(name);
+ }
+ if(!out.length)throw Error('メニューを1つ以上書いてください。');
+ if(out.length>LIMIT.menu)throw Error('メニューは'+LIMIT.menu+'品までです。');
+ return out;
+}
+
+function render(){
+ const connected=!!conn;
+ $('connect').hidden=connected;
+ $('tabs').hidden=!connected;
+ for(const v of ['tally','qr','setup']){
+  $('view-'+v).hidden=!connected||view!==v;
+  $('tab-'+v).setAttribute('aria-pressed',String(view===v));
+ }
+ for(const id of ['refresh','copysummary','csv','toggleopen','savesetup','reset','resetconfirm','printbtn','sitesave','apicheck','apiconnect'])$(id).disabled=busy;
+ if(!connected)return;
+ renderTally();renderQr();
+ $('connstate').textContent='接続先：'+conn.api;
+}
+function listItems(root,items,emptyText){
+ root.replaceChildren();
+ if(!items.length){const li=document.createElement('li');li.className='emptynote';li.textContent=emptyText;root.append(li);return;}
+ for(const x of items){
+  const li=document.createElement('li'),name=document.createElement('span'),count=document.createElement('strong');
+  name.textContent=x.name;count.textContent=x.count+'杯';
+  li.append(name,count);root.append(li);
+ }
+}
+function renderTally(){
+ const has=!!data;
+ for(const id of ['copysummary','csv','toggleopen'])$(id).disabled=busy||!has;
+ if(!has){
+  $('openbadge').textContent='読み込み中';$('openbadge').className='badge';$('updated').textContent='';
+  $('toggleopen').textContent='受付を終了する';$('totalmeta').textContent='';
+  $('totallist').replaceChildren();$('tablecards').replaceChildren();return;
+ }
+ const a=aggregate(data),open=data.config.open;
+ $('openbadge').textContent=open?'受付中':'受付終了';
+ $('openbadge').className='badge'+(open?'':' off');
+ $('toggleopen').textContent=open?'受付を終了する':'受付を再開する';
+ $('updated').textContent=lastOk?'最終更新 '+new Date(lastOk).toLocaleTimeString('ja-JP'):'';
+ $('totalmeta').textContent='回答 '+a.total.total+'人'+(a.seats?' ／ 登録した人数 '+a.seats+'人':'');
+ listItems($('totallist'),a.total.items,'まだ回答がありません。');
+ const root=$('tablecards');root.replaceChildren();
+ for(const t of a.tables){
+  const card=document.createElement('div');card.className='card';
+  const h=document.createElement('h3');h.textContent=t.name;
+  const meta=document.createElement('p');meta.className='meta';
+  meta.textContent='回答 '+t.total+'人'+(t.seats?' ／ '+t.seats+'人中'+(t.total>t.seats?'（人数より'+(t.total-t.seats)+'人多い回答）':t.total===t.seats?'（そろいました）':'（あと'+(t.seats-t.total)+'人）'):'');
+  const ul=document.createElement('ul');
+  listItems(ul,t.items,'まだ回答がありません。');
+  card.append(h,meta,ul);root.append(card);
+ }
+}
+function renderQr(){
+ const site=siteUrl();
+ if(document.activeElement!==$('site'))$('site').value=site;
+ $('sitestate').textContent=site?'設定済み：'+site:'参加者用ページ（order.html）を公開して、そのURLを入力してください。GitHub Pages に置いた場合は自動で入ります。';
+ const root=$('qrrows');root.replaceChildren();
+ const tables=data?data.config.tables:[];
+ $('printbtn').disabled=busy||!site||!tables.length;
+ $('qrstate').textContent=!site?'URLを設定するとQRコードを作れます。':'';
+ if(!tables.length){const n=document.createElement('p');n.className='emptynote';n.textContent=data?'卓がありません。':'読み込み中です。';root.append(n);return;}
+ const table=document.createElement('table'),head=document.createElement('thead'),hr=document.createElement('tr');
+ for(const text of ['卓','QRコード']){const th=document.createElement('th');th.scope='col';th.textContent=text;hr.append(th);}
+ head.append(hr);table.append(head);
+ const body=document.createElement('tbody');
+ tables.forEach((t,i)=>{
+  const tr=document.createElement('tr'),name=document.createElement('td'),td=document.createElement('td'),b=document.createElement('button');
+  name.textContent=t.name;td.className='act';
+  b.textContent='表示';b.disabled=busy||!site;
+  b.setAttribute('aria-label',t.name+'のQRコードを表示');
+  b.onclick=()=>openQr(i+1);
+  td.append(b);tr.append(name,td);body.append(tr);
+ });
+ table.append(body);root.append(table);
+}
+function fillSetup(){
+ if(!data)return;
+ $('eventname').value=data.config.event;
+ $('tablesinput').value=data.config.tables.map(t=>t.seats?t.name+','+t.seats:t.name).join('\n');
+ $('menuinput').value=data.config.menu.join('\n');
+ $('setupstate').textContent='';
+ setupDirty=false;
+}
+function qrSvgSafe(text){try{return qrSvg(text);}catch(e){return null;}}
+function openQr(number){
+ if(!data)return;
+ const t=data.config.tables[number-1],link=linkFor(number),box=$('qrbox');
+ if(!t)return;
+ $('qrtitle').textContent=t.name+' のQRコード';
+ box.replaceChildren();
+ const svg=link?qrSvgSafe(link):null;
+ if(svg)box.innerHTML=svg;
+ else{const n=document.createElement('p');n.className='emptynote';n.textContent='QRコードに収まりません。参加者用ページのURLを短くしてください。';box.append(n);}
+ $('qrlink').value=link;
+ $('qrhint').textContent='スマホのカメラで読み取ると、この卓のドリンク選択画面が開きます。';
+ $('qrdialog').showModal();
+}
+
+/* サーバーとのやり取りをまとめる。二重に走らないようにし、終わったら画面を描き直す */
+async function work(fn){
+ if(busy)return;
+ busy=true;render();
+ try{await fn();}
+ catch(e){fail(e&&e.userMessage?e.userMessage:NETWORK);}
+ finally{busy=false;render();}
+}
+function userError(message){const e=Error(message);e.userMessage=message;return e;}
+async function loadTally(){
+ const res=await call(conn.api,{a:'tally',key:conn.key});
+ if(!res.ok)throw userError(explain(res.error));
+ data=res;lastOk=Date.now();clearError();
+}
+async function saveConfig(config,done){
+ const res=await call(conn.api,{a:'save',key:conn.key,config});
+ if(!res.ok)throw userError(explain(res.error));
+ await loadTally();note(done);
+}
+
+$('apicheck').onclick=()=>work(async()=>{
+ let api;
+ try{api=checkApiUrl($('apiurl').value);}catch(e){throw userError(e.message);}
+ const res=await call(api,null);
+ if(!res||res.ok!==true||!Array.isArray(res.menu))throw userError('このURLからは応答がありませんでした。デプロイの「アクセスできるユーザー」が「全員」になっているかご確認ください。');
+ pendingApi=api;clearError();
+ $('connect-step1').hidden=true;$('connect-step2').hidden=false;
+ $('apikeylabel').textContent=res.claimed?'合言葉':'幹事用の合言葉を決めてください（4〜40文字）';
+ $('apikeyhint').textContent=res.claimed?'最初につないだときに決めた合言葉を入力します。':'はじめての接続です。集計を見たり設定を変えたりするときの合言葉になります。スプレッドシートの「設定」シートにも表示されます。';
+ $('apikey').value='';$('apikey').dataset.claimed=String(!!res.claimed);
+ setTimeout(()=>$('apikey').focus(),0);
+});
+$('apiback').onclick=()=>{$('connect-step1').hidden=false;$('connect-step2').hidden=true;clearError();};
+$('apiconnect').onclick=()=>work(async()=>{
+ const key=$('apikey').value;
+ if(key.length<4||key.length>40||key!==key.trim())throw userError(MESSAGES.bad_key);
+ if($('apikey').dataset.claimed!=='true'){
+  const res=await call(pendingApi,{a:'claim',key});
+  if(!res.ok)throw userError(explain(res.error));
+ }
+ conn={api:pendingApi,key};
+ try{await loadTally();}catch(e){conn=null;throw e;}
+ if(!writeStore(STORE,conn))note('この端末には接続先を保存できませんでした。画面を閉じると、もう一度つなぐ必要があります。');
+ view='tally';fillSetup();
+});
+$('apikey').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('apiconnect').click();}};
+$('apiurl').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('apicheck').click();}};
+for(const v of ['tally','qr','setup'])$('tab-'+v).onclick=()=>{view=v;note('');if(v==='setup'&&!setupDirty)fillSetup();render();};
+for(const id of ['eventname','tablesinput','menuinput'])$(id).oninput=()=>{setupDirty=true;$('setupstate').textContent='まだ保存していない変更があります。';};
+$('refresh').onclick=()=>work(async()=>{await loadTally();note('更新しました。');});
+$('toggleopen').onclick=()=>work(async()=>{
+ await loadTally();
+ const next={...data.config,open:!data.config.open};
+ await saveConfig(next,next.open?'受付を再開しました。':'受付を終了しました。参加者の画面では選べなくなります。');
+});
+$('savesetup').onclick=()=>{
+ let config;
+ try{
+  const event=tidy($('eventname').value);
+  if(event.length>LIMIT.event)throw Error('会の名前は'+LIMIT.event+'文字までにしてください。');
+  config={event,open:data?data.config.open:true,tables:parseTables($('tablesinput').value),menu:parseMenu($('menuinput').value)};
+ }catch(e){fail(e.message);return;}
+ work(async()=>{await saveConfig(config,'設定を保存しました。');fillSetup();$('setupstate').textContent='保存しました。';});
+};
+$('reset').onclick=()=>$('resetdialog').showModal();
+$('resetcancel').onclick=()=>$('resetdialog').close();
+$('resetconfirm').onclick=()=>work(async()=>{
+ const res=await call(conn.api,{a:'archive',key:conn.key});
+ if(!res.ok)throw userError(explain(res.error));
+ $('resetdialog').close();
+ await loadTally();
+ note(res.archived?'リセットしました。これまでの回答は「'+res.archived+'」シートに残しています。':'回答はまだ0件でした。');
+});
+$('disconnect').onclick=()=>{
+ writeStore(STORE,null);conn=null;data=null;pendingApi='';
+ $('connect-step1').hidden=false;$('connect-step2').hidden=true;$('apikey').value='';
+ note('接続を解除しました。スプレッドシートの回答は消えていません。');render();
+};
+$('sitesave').onclick=()=>{
+ const url=$('site').value.trim().replace(/[?#].*$/,'');
+ if(url&&!/^https?:\/\//i.test(url)){fail('参加者用ページのURLは https:// で始まるものを入力してください。');return;}
+ if(url.length>300){fail('URLが長すぎます。300文字までにしてください。');return;}
+ writeStore(SITE,url||null);clearError();note(url?'URLを保存しました。':'URLを消しました。');render();
+};
+$('qrclose').onclick=()=>$('qrdialog').close();
+$('qrcopy').onclick=async()=>{
+ const v=$('qrlink').value;
+ if(!v)return;
+ try{await navigator.clipboard.writeText(v);$('qrhint').textContent='コピーしました。';}
+ catch(e){$('qrlink').select();try{document.execCommand('copy');$('qrhint').textContent='コピーしました。';}catch(e2){$('qrhint').textContent='コピーできませんでした。リンクを長押しして選んでください。';}}
+};
+$('copysummary').onclick=async()=>{
+ if(!data)return;
+ const text=summaryText(data);
+ try{await navigator.clipboard.writeText(text);note('注文メモをコピーしました。');}
+ catch(e){
+  const area=document.createElement('textarea');area.value=text;document.body.append(area);area.select();
+  try{document.execCommand('copy');note('注文メモをコピーしました。');}catch(e2){note('コピーできませんでした。');}
+  area.remove();
+ }
+};
+$('csv').onclick=()=>{
+ if(!data)return;
+ const blob=new Blob(['﻿'+csvRows(data).map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='乾杯ドリンク集計.csv';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('printbtn').onclick=()=>{
+ if(!data)return;
+ const root=$('printsheet');root.replaceChildren();
+ data.config.tables.forEach((t,i)=>{
+  const link=linkFor(i+1),svg=link?qrSvgSafe(link):null;
+  if(!svg)return;
+  const card=document.createElement('div');card.className='qrcard';
+  if(data.config.event){const ev=document.createElement('p');ev.className='ev';ev.textContent=data.config.event;card.append(ev);}
+  const nm=document.createElement('p');nm.className='nm';nm.textContent=t.name;card.append(nm);
+  const holder=document.createElement('div');holder.innerHTML=svg;card.append(holder.firstElementChild);
+  const text=document.createElement('p');text.className='note';text.textContent='スマホのカメラで読み取って、1杯目のドリンクを選んでください。';
+  card.append(text);root.append(card);
+ });
+ if(!root.children.length){$('qrstate').textContent='印刷できるQRコードがありません。参加者用ページのURLが長すぎる可能性があります。';return;}
+ window.print();
+};
+
+/* 見ている間だけ、15秒ごとに集計を取り直す */
+setInterval(()=>{
+ if(!conn||busy||view!=='tally'||document.hidden)return;
+ loadTally().then(render).catch(e=>{fail(e&&e.userMessage?e.userMessage:'自動更新に失敗しました。通信状況をご確認ください（表示は前回のままです）。');});
+},15000);
+
+const savedConn=readStore(STORE);
+if(savedConn&&typeof savedConn.api==='string'&&typeof savedConn.key==='string'){
+ try{conn={api:checkApiUrl(savedConn.api),key:savedConn.key};}catch(e){conn=null;}
+}
+render();
+if(conn)work(async()=>{await loadTally();fillSetup();});
+</script></body></html>
